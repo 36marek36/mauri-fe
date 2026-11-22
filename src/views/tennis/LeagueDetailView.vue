@@ -115,30 +115,6 @@
 
                     </div>
 
-                    <!-- ADMIN BUTTONS -->
-                    <div v-if="isAdmin" class="admin-buttons">
-
-                        <AppButton v-if="hasParticipants && isLeagueCreated" label="Odštartovať ligu" icon="🏁"
-                            type="create" htmlType="button" @clicked="openGenerateModal" />
-
-                        <AppButton v-if="isLeagueActive" label="Ukončiť ligu" icon="🛑" type="delete" htmlType="button"
-                            @clicked="openFinishModal" />
-
-                        <AppButton v-if="isLeagueCreated"
-                            :label="showAddParticipants ? 'Skryť formulár' : isSingles ? 'Pridať hráčov do ligy' : 'Pridať tímy do ligy'"
-                            icon="➕" type="default" htmlType="button"
-                            @clicked="showAddParticipants = !showAddParticipants" />
-
-                    </div>
-
-                    <AddParticipantsForm v-if="isAdmin" :show="showAddParticipants"
-                        :items="isSingles ? freePlayers : freeTeams" :title="isSingles
-                            ? 'Pridať hráčov do ligy'
-                            : 'Pridať tímy do ligy'
-                            " :submitLabel="isSingles
-                                ? 'Pridať hráčov'
-                                : 'Pridať tímy'
-                                " @submit="handleAddParticipants" />
                 </section>
 
                 <!-- ========================= -->
@@ -247,17 +223,6 @@
 
                                                     </div>
 
-
-                                                    <div v-if="isAdmin" class="detail-actions">
-
-                                                        <AppButton label="Odhlásiť z ligy" type="edit" htmlType="button"
-                                                            @clicked.stop="confirmDropParticipant(isSingles ? 'players' : 'teams', isSingles ? entry.playerId : entry.teamId)" />
-
-                                                        <AppButton label="Odstrániť z ligy" type="delete"
-                                                            htmlType="button"
-                                                            @clicked.stop="confirmDeleteParticipant(isSingles ? 'players' : 'teams', isSingles ? entry.playerId : entry.teamId)" />
-                                                    </div>
-
                                                     <div class="detail-button">
 
                                                         <AppButton :label="isSingles ? 'Detail hráča' : 'Detail tímu'"
@@ -350,18 +315,6 @@
     <!-- MODALY                     -->
     <!-- ========================= -->
 
-    <AppModal :visible="showDeleteModal" :title="'Odstránenie z ligy'"
-        :message="`Naozaj chcete odstrániť ${participant?.type === 'players' ? 'hráča' : 'tím'} ${participant?.name} z ligy?`"
-        @confirm="() => removeParticipantFromLeague(participant?.id)" @cancel="cancelDelete" />
-
-    <AppModal :visible="showDropModal" :title="'Odhlásenie z ligy'"
-        :message="`Naozaj chcete odhlásiť ${participant?.type === 'players' ? 'hráča' : 'tím'} ${participant?.name} z ligy? Všetky zapasy ${participant?.type === 'players' ? 'hráča' : 'tímu'} budú zrušené. Táto akcia sa nebude dať vrátiť.`"
-        @confirm="() => dropParticipantFromLeague(participant?.id)" @cancel="cancelDrop" />
-
-    <AppModal :visible="showConfirmModal" :title="confirmationAction === 'generate'
-        ? 'Spustenie ligy'
-        : 'Ukončenie ligy'" :message="modalMessage" @confirm="onModalConfirm" @cancel="onModalCancel" />
-
     <AppModal :visible="showActionModal" :title="actionType === 'edit'
         ? 'Úprava výsledku'
         : 'Zrušenie výsledku'" :message="actionType === 'edit'
@@ -374,12 +327,10 @@
 <script>
 import AppButton from '@/components/AppButton.vue';
 import api from '@/axios-interceptor';
-import AddParticipantsForm from '@/components/AddParticipantsForm.vue';
 import { useUserStore } from '@/stores/user';
 import AppModal from '@/components/AppModal.vue';
 import { useFlashMessageStore } from '@/stores/flashMessage';
 import { useHeaderStore } from '@/stores/header';
-
 import CircularProgress from '@/components/CircularProgress.vue';
 import MatchItem from '@/components/MatchItem.vue';
 import { inflection } from '@/utils/inflection';
@@ -390,24 +341,17 @@ export default {
     data() {
         return {
             league: {},
-            freePlayers: [],
-            freeTeams: [],
+   
             droppedParticipantsIds: [],
             groupedMatches: {},
             standings: [],
-            selectedParticipants: [],
             activeMatchId: null,
             openedRounds: [],
             loading: true,
-            showAddParticipants: false,
-            showDeleteModal: false,
-            showDropModal: false,
-            showConfirmModal: false,
-            confirmationAction: null, // 'generate' alebo 'finish'
+
             showActionModal: false,
             actionType: null, // 'edit' alebo 'cancel'
             targetMatchId: null,
-            participant: null,
             expandedRow: null,
             header: useHeaderStore(),
             userStore: useUserStore()
@@ -425,7 +369,6 @@ export default {
                 await this.fetchLeague();
 
                 await Promise.all([
-                    this.fetchFreeParticipants(),
                     this.fetchMatches(),
                     this.fetchStats()
                 ]);
@@ -440,105 +383,7 @@ export default {
             this.league = res.data;
             this.header.setTitle(this.league.leagueName, this.leagueTypeLabel)
         },
-        async fetchFreeParticipants() {
-            if (!this.isAdmin) {
-                // Nepokúšaj sa volať chránené endpointy, vyčisti zoznamy
-                this.freePlayers = [];
-                this.freeTeams = [];
-                return;
-            }
 
-            try {
-                const [playersRes, teamsRes] = await Promise.all([
-                    api.get('/players/not-in-league/' + this.leagueId),
-                    api.get('/teams/not-in-league/' + this.leagueId)
-                ]);
-
-                this.freePlayers = playersRes.data;
-                this.freeTeams = teamsRes.data;
-            } catch (error) {
-                console.error('Chyba pri načítaní voľných účastníkov:', error);
-                this.freePlayers = [];
-                this.freeTeams = [];
-            }
-        },
-        async addSelectedParticipantsToLeague() {
-            const leagueId = this.leagueId;
-            const payload = {
-                participantIds: this.selectedParticipants
-            };
-
-            try {
-                const res = await api.patch(`/leagues/${leagueId}/addParticipants`, payload);
-                await this.loadInitialData();
-                this.flash.showMessage(res.data, 'success');
-                this.selectedParticipants = [];
-            } catch (err) {
-                this.flash.showMessage('Chyba pri hromadnom pridávaní', 'error');
-                console.error('Chyba pri hromadnom pridávaní:', err);
-            }
-        },
-        async removeParticipantFromLeague(id) {
-            try {
-                let participant = null;
-
-                if (this.league.leagueType === 'SINGLES') {
-                    participant = this.league.players.find(p => p.id === id);
-                } else if (this.league.leagueType === 'DOUBLES') {
-                    participant = this.league.teams.find(t => t.id === id);
-                }
-
-                if (!participant) {
-                    this.flash.showMessage('Účastník nebol nájdený.', 'warning');
-                    return;
-                }
-
-                const response = await api.delete(`/leagues/${this.league.leagueId}/participants/${id}`);
-
-                this.flash.showMessage(response.data, 'info')
-
-                // if (this.league.leagueType === 'SINGLES') {
-                //     this.flash.showMessage('Hráč ' + participant.name + ' bol úspešne odstránený z ligy.', 'info');
-                // } else if (this.league.leagueType === 'DOUBLES') {
-                //     this.flash.showMessage('Tím ' + participant.name + ' bol úspešne odstránený z ligy.', 'info');
-                // }
-
-                await this.loadInitialData();  // aby sa aktualizovali dáta ligy
-
-            } catch (err) {
-                console.error('Chyba pri mazaní participanta z ligy:', err);
-                this.flash.showMessage('Nepodarilo sa odstrániť účastníka z ligy.', 'error');
-            } finally {
-                this.cancelDelete();
-            }
-        },
-        async dropParticipantFromLeague(participantId) {
-            try {
-                let participant = null
-
-                if (this.league.leagueType === 'SINGLES') {
-                    participant = this.league.players.find(p => p.id === participantId);
-                } else if (this.league.leagueType === 'DOUBLES') {
-                    participant = this.league.teams.find(t => t.id === participantId);
-                }
-
-                if (!participant) {
-                    this.flash.showMessage('Účastník nebol nájdený.', 'warning');
-                    return;
-                }
-
-                const response = await api.patch('/leagues/' + this.league.leagueId + '/participants/' + participantId + '/drop')
-
-                this.flash.showMessage(response.data, 'info')
-
-                await this.loadInitialData()
-            } catch (err) {
-                console.error('Chyba pri odhlasovaní participanta z ligy:', err);
-                this.flash.showMessage('Nepodarilo sa odhlásiť účastníka z ligy.', 'error');
-            } finally {
-                this.cancelDrop()
-            }
-        },
         async goToDetail(type, id) {
             try {
                 await api.get(`/${type}/${id}`);
@@ -554,88 +399,6 @@ export default {
             } catch (err) {
                 console.error('Chyba pri nacitavani zapasov', err);
             }
-        },
-        async generateMatches() {
-            this.loading = true;
-
-            try {
-                const leagueId = this.leagueId;
-
-                // Vygenerovanie zápasov
-                await api.patch(`/matches/${leagueId}/generate-matches`);
-                this.flash.showMessage('✅ Zápasy boli úspešne vygenerované', 'info');
-
-                await this.loadInitialData();
-
-            } catch (err) {
-                if (err.response && err.response.status === 409) {
-                    this.flash.showMessage(`⚠️ ${err.response.data}`, 'warning');
-                } else {
-                    this.flash.showMessage('❌ Nastala chyba pri generovaní zápasov.', 'error');
-                    console.error('Chyba pri generovaní zápasov:', err);
-                }
-            } finally {
-                this.loading = false;
-            }
-        },
-        confirmDeleteParticipant(type, id) {
-            let name = '';
-
-            if (type === 'players') {
-                const player = this.league.players.find(p => p.id === id);
-                name = player?.name || '';
-            } else if (type === 'teams') {
-                const team = this.league.teams.find(t => t.id === id);
-                name = team?.name || '';
-            }
-
-            this.participant = { id, type, name };
-            this.showDeleteModal = true;
-        },
-        cancelDelete() {
-            this.participant = null;
-            this.showDeleteModal = false;
-        },
-        confirmDropParticipant(type, id) {
-            let name = '';
-
-            if (this.league.leagueType === 'SINGLES') {
-                const player = this.league.players.find(p => p.id === id);
-                name = player?.name || '';
-            } else if (this.league.leagueType === 'DOUBLES') {
-                const team = this.league.teams.find(t => t.id === id);
-                name = team?.name || '';
-            }
-
-            this.participant = { id, type, name };
-            this.showDropModal = true;
-        },
-        cancelDrop() {
-            this.participant = null;
-            this.showDropModal = false;
-        },
-        openGenerateModal() {
-            this.confirmationAction = 'generate';
-            this.showConfirmModal = true;
-        },
-        openFinishModal() {
-            this.confirmationAction = 'finish';
-            this.showConfirmModal = true;
-        },
-        onModalCancel() {
-            this.showConfirmModal = false;
-            this.confirmationAction = null;
-        },
-        async onModalConfirm() {
-            this.showConfirmModal = false;
-
-            if (this.confirmationAction === 'generate') {
-                await this.generateMatches();
-            } else if (this.confirmationAction === 'finish') {
-                await this.finishLeague();
-            }
-
-            this.confirmationAction = null;
         },
         requestEditResult(matchId) {
             this.targetMatchId = matchId;
@@ -664,18 +427,7 @@ export default {
             this.actionType = null;
             this.targetMatchId = null;
         },
-        async handleAddParticipants(selectedIds) {
-            this.loading = true;
-            try {
-                this.selectedParticipants = selectedIds;
-                await this.addSelectedParticipantsToLeague();
-                this.showAddParticipants = false;
-            } catch (error) {
-                console.error('Nepodarilo sa pridať účastníkov:', error);
-            } finally {
-                this.loading = false;
-            }
-        },
+
         toggleForm(matchId) {
             this.activeMatchId = this.activeMatchId === matchId ? null : matchId;
         },
@@ -713,31 +465,6 @@ export default {
                 this.standings = res.data;
             } catch (err) {
                 console.error('Chyba pri načítavaní štatistík', err);
-            }
-        },
-        async finishLeague() {
-            this.loading = true;
-
-            try {
-                const leagueId = this.leagueId;
-
-                // Ukončenie ligy
-                await api.patch(`/leagues/${leagueId}/finish`);
-                this.flash.showMessage('✅ Liga bola úspešne ukončená', 'info');
-
-                await this.loadInitialData();
-
-            } catch (err) {
-                if (err.response && err.response.status === 409) {
-                    // Konflikt
-                    this.flash.showMessage(`⚠️ ${err.response.data}`, 'warning');
-                } else {
-                    // Neznáma chyba
-                    this.flash.showMessage('❌ Nastala chyba pri ukončovaní ligy.', 'error');
-                    console.error('Chyba pri ukončení ligy:', err);
-                }
-            } finally {
-                this.loading = false;
             }
         },
         isUserPlayerInMatch(match) {
@@ -857,11 +584,6 @@ export default {
         isAdmin() {
             return this.userStore.isAdmin;
         },
-        modalMessage() {
-            return this.confirmationAction === 'generate'
-                ? 'Naozaj chcete spustiť ligu a vygenerovať zápasy?'
-                : 'Naozaj chcete ukončiť túto ligu? Táto akcia je nezvratná.';
-        },
         leagueTypeLabels() {
             return {
                 SINGLES: 'Dvojhra',
@@ -927,7 +649,7 @@ export default {
                 .length;
         }
     },
-    components: { AppButton, AddParticipantsForm, AppModal, CircularProgress, MatchItem }
+    components: { AppButton, AppModal, CircularProgress, MatchItem }
 }
 
 </script>

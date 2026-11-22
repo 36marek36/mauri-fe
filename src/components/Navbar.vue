@@ -128,6 +128,7 @@
 
             <template v-if="isAdmin">
               <button @click="gotoUsers">Správa používateľov</button>
+              <button @click="gotoSeasonManagement">Správa aktuálnej sezóny</button>
               <button @click="goToCreatePlayer">Vytvoriť hráča</button>
             </template>
 
@@ -304,6 +305,10 @@ export default {
     gotoUsers() {
       this.closeAll()
       this.$router.push('/users')
+    },
+    gotoSeasonManagement() {
+      this.closeAll()
+      this.$router.push('/seasons/admin/current')
     },
 
     goToPlayerDetail() {

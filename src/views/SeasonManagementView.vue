@@ -94,25 +94,42 @@
 
                                 <div class="league-card-header" @click="selectLeague(league)">
 
-                                    <div class="league-label">
-                                        <h4>{{ league.name }}</h4>
+                                    <div class="league-main-info">
+                                        <div class="league-label">
+                                            <h4>{{ league.name }}</h4>
+                                        </div>
+
+                                        <div class="league-stats">
+                                            <span v-if="league.leagueType === 'SINGLES'">
+                                                👤 {{ inflection('player', league.players?.length) }}
+                                            </span>
+
+                                            <span v-else-if="league.leagueType === 'DOUBLES'">
+                                                👥 {{ inflection('team', league.teams?.length) }}
+                                            </span>
+                                        </div>
                                     </div>
 
-                                    <div class="league-stats">
-
-                                        <span v-if="league.leagueType === 'SINGLES'">
-                                            👤 {{ inflection('player', league.players?.length) }}
-                                        </span>
-
-                                        <span v-else-if="league.leagueType === 'DOUBLES'">
-                                            👥 {{ inflection('team', league.teams?.length) }}
-                                        </span>
-
+                                    <div class="league-status-badge"
+                                        :class="'status-' + league.leagueStatus.toLowerCase()">
+                                        {{ league.leagueStatus === 'CREATED' ? 'Vytvorená'
+                                            : league.leagueStatus === 'ACTIVE' ? 'Aktívna'
+                                                : 'Ukončená' }}
                                     </div>
 
-                                    <div class="leagueDelete-button">
+                                    <div class="league-admin-actions" @click.stop>
+
+                                        <AppButton v-if="league.leagueStatus === 'CREATED'" label="Spustiť" icon="🏁"
+                                            type="create" htmlType="button"
+                                            @clicked="confirmLeagueAction(league, 'start', 'tennis')" />
+
+                                        <AppButton v-if="league.leagueStatus === 'ACTIVE'" label="Ukončiť" icon="🛑"
+                                            type="edit" htmlType="button"
+                                            @clicked="confirmLeagueAction(league, 'finish', 'tennis')" />
+
                                         <AppButton icon="🗑️" type="delete" htmlType="button" title="Vymazať ligu"
-                                            @click="confirmDeleteLeague(league, 'tennis')" />
+                                            @clicked="confirmDeleteLeague(league, 'tennis')" />
+
                                     </div>
 
                                 </div>
@@ -123,6 +140,15 @@
 
                                     <h4>Účastníci</h4>
 
+                                    <div class="add-participants-action">
+
+                                        <AppButton :label="league.leagueType === 'SINGLES'
+                                            ? 'Pridať hráčov'
+                                            : 'Pridať tímy'" type="create" icon="➕" htmlType="button"
+                                            @clicked="openAddParticipants(league, 'tennis')" />
+
+                                    </div>
+
                                     <div v-if="league.leagueType === 'SINGLES'" v-for="player in league.players"
                                         :key="player.id" class="participant-row">
                                         <span class="participant-name">
@@ -132,9 +158,11 @@
                                         <div class="detail-actions">
 
                                             <AppButton label="Odhlásiť" type="edit" htmlType="button"
+                                                :disabled="league.leagueStatus !== 'ACTIVE'"
                                                 @clicked.stop="confirmDropParticipant('players', player.id)" />
 
                                             <AppButton label="Odstrániť" type="delete" htmlType="button"
+                                                :disabled="league.leagueStatus !== 'CREATED'"
                                                 @clicked.stop="confirmDeleteParticipant('players', player)" />
                                         </div>
                                     </div>
@@ -147,9 +175,11 @@
                                         <div class="detail-actions">
 
                                             <AppButton label="Odhlásiť" type="edit" htmlType="button"
-                                                @clicked.stop="confirmDropParticipant('players', player.id)" />
+                                                :disabled="league.leagueStatus !== 'ACTIVE'"
+                                                @clicked.stop="confirmDropParticipant('teams', team.id)" />
 
                                             <AppButton label="Odstrániť" type="delete" htmlType="button"
+                                                :disabled="league.leagueStatus !== 'CREATED'"
                                                 @clicked.stop="confirmDeleteParticipant('teams', team)" />
                                         </div>
                                     </div>
@@ -174,21 +204,22 @@
 
                 </div>
 
-
-
-
             </section>
+
 
 
             <!-- VOLLEYBALL -->
             <section class="sport-section">
                 <div class="list-or-nothing">
+
                     <div class="sport-header">
                         <h2>🏐 Volejbal</h2>
 
                         <AppButton label="Vytvoriť ligu" type="create" icon="➕" htmlType="button"
                             @clicked="showCreateVolleyLeagueForm = !showCreateVolleyLeagueForm" />
                     </div>
+
+                    <!-- VYTVORENIE LIGY -->
                     <div v-if="showCreateVolleyLeagueForm" class="create-league-form">
 
                         <input v-model="newVolleyLeague.name" placeholder="Názov ligy" class="form-control" />
@@ -200,7 +231,6 @@
                             <AppButton label="Zrušiť" type="default" htmlType="button"
                                 @clicked="cancelCreateVolleyLeague" />
                         </div>
-
                     </div>
 
                     <div v-if="!season.volleyLeagues?.length" class="empty-state">
@@ -211,36 +241,80 @@
 
                         <div v-for="league in season.volleyLeagues" :key="league.id" class="league-card">
 
+                            <!-- HLAVIČKA LIGY -->
                             <div class="league-card-header" @click="selectLeague(league)">
-                                <div class="league-label">
-                                    <h4>{{ league.name }}</h4>
+
+                                <div class="league-main-info">
+
+                                    <div class="league-label">
+                                        <h4>{{ league.name }}</h4>
+                                    </div>
+
+                                    <div class="league-stats">
+                                        <span>
+                                            👥 {{ inflection('team', league.teams?.length) }}
+                                        </span>
+                                    </div>
+
                                 </div>
 
-                                <div class="league-stats">
-                                    <span>
-                                        👥 {{ inflection('team', league.teams?.length) }}
-                                    </span>
+                                <!-- STATUS -->
+                                <div class="league-status-badge" :class="'status-' + league.leagueStatus.toLowerCase()">
+                                    {{
+                                        league.leagueStatus === 'CREATED'
+                                            ? 'Vytvorená'
+                                            : league.leagueStatus === 'ACTIVE'
+                                                ? 'Aktívna'
+                                                : 'Ukončená'
+                                    }}
                                 </div>
 
-                                <div>
+                                <!-- ADMIN AKCIE -->
+                                <div class="league-admin-actions" @click.stop>
+
+                                    <AppButton v-if="league.leagueStatus === 'CREATED'" label="Spustiť" icon="🏁"
+                                        type="create" htmlType="button"
+                                        @clicked="confirmLeagueAction(league, 'start', 'volleyball')" />
+
+                                    <AppButton v-if="league.leagueStatus === 'ACTIVE'" label="Ukončiť" icon="🛑"
+                                        type="edit" htmlType="button"
+                                        @clicked="confirmLeagueAction(league, 'finish', 'volleyball')" />
+
                                     <AppButton icon="🗑️" type="delete" htmlType="button" title="Vymazať ligu"
-                                        @click="confirmDeleteLeague(league, 'volleyball')" />
+                                        @clicked="confirmDeleteLeague(league, 'volleyball')" />
+
                                 </div>
+
                             </div>
 
-
-
-
-
-                            <!-- TÍMY VO VYBRANEJ LIGE -->
+                            <!-- ÚČASTNÍCI -->
                             <div v-if="selectedLeague?.id === league.id" class="league-participants">
 
                                 <h4>Účastníci</h4>
 
+                                <div class="add-participants-action">
+                                    <AppButton label="Pridať tímy" type="create" icon="➕" htmlType="button"
+                                        :disabled="league.leagueStatus !== 'CREATED'"
+                                        @clicked="openAddParticipants(league, 'volleyball')" />
+                                </div>
+
                                 <div v-for="team in league.teams" :key="team.id" class="participant-row">
-                                    <span>
+
+                                    <span class="participant-name">
                                         {{ team.name }}
                                     </span>
+
+                                    <div class="detail-actions">
+
+                                        <AppButton label="Odhlásiť" type="edit" htmlType="button"
+                                            :disabled="league.leagueStatus !== 'ACTIVE'"
+                                            @clicked.stop="confirmDropTeam(league, team)" />
+
+                                        <AppButton label="Odstrániť" type="delete" htmlType="button"
+                                            :disabled="league.leagueStatus !== 'CREATED'"
+                                            @clicked.stop="confirmDeleteTeam(league, team)" />
+
+                                    </div>
                                 </div>
 
                                 <div v-if="!league.teams?.length" class="empty-state">
@@ -250,33 +324,53 @@
                             </div>
 
                         </div>
-
                     </div>
-
                 </div>
-
-
-
-
-
             </section>
+
 
         </div>
 
     </div>
+    <AddParticipantsForm :show="showAddParticipants" :items="leagueForAddingParticipants?.leagueType === 'SINGLES'
+        ? freePlayers
+        : freeTeams" :title="leagueForAddingParticipants?.leagueType === 'SINGLES'
+            ? 'Pridať hráčov do ligy'
+            : 'Pridať tímy do ligy'" :submitLabel="leagueForAddingParticipants?.leagueType === 'SINGLES'
+                ? 'Pridať hráčov'
+                : 'Pridať tímy'" @submit="handleAddParticipants" @close="closeAddParticipants" />
     <AppModal :visible="showSeasonModal" :message="seasonActionMessage" @confirm="executeSeasonAction"
         @cancel="cancelSeasonAction" />
     <AppModal :visible="showDeleteLeagueModal" :message="`Naozaj chcete zmazať ligu: ${leagueToDelete?.name}?`"
         @confirm="deleteLeague" @cancel="cancelDeleteLeague" />
-    <AppModal :visible="showDeleteParticipantModal" title="Odstránenie z ligy" :message="`Naozaj chcete odstrániť ${participantTypeToDelete === 'players' ? 'hráča' : 'tím'
-        } ${participantForAction?.name} z ligy?`" @confirm="removeParticipantFromLeague"
-        @cancel="cancelDeleteParticipant" />
+    <AppModal :visible="showDeleteParticipantModal" title="Správa účastníka" :message="teamForAction
+        ? teamActionType === 'drop'
+            ? `Naozaj chcete odhlásiť tím ${teamForAction.name} z ligy?`
+            : `Naozaj chcete odstrániť tím ${teamForAction.name} z ligy?`
+        : teamActionType === 'drop'
+            ? `Naozaj chcete odhlásiť ${participantTypeToDelete === 'players' ? 'hráča' : 'tím'} ${participantForAction?.name} z ligy?`
+            : `Naozaj chcete odstrániť ${participantTypeToDelete === 'players' ? 'hráča' : 'tím'} ${participantForAction?.name} z ligy?`
+        " @confirm="
+            teamForAction
+                ? executeTeamAction()
+                : teamActionType === 'drop'
+                    ? dropParticipantFromLeague()
+                    : removeParticipantFromLeague()
+            " @cancel="cancelDeleteParticipant" />
+
+    <AppModal :visible="showLeagueActionModal" :title="leagueAction === 'start'
+        ? 'Spustenie ligy'
+        : 'Ukončenie ligy'" :message="leagueAction === 'start'
+            ? `Naozaj chcete spustiť ligu ${leagueToDelete?.name} a vygenerovať zápasy?`
+            : `Naozaj chcete ukončiť ligu ${leagueToDelete?.name}? Táto akcia je nezvratná.`"
+        @confirm="executeLeagueAction" @cancel="cancelLeagueAction" />
 
 
 </template>
 
 <script>
 import api from '@/axios-interceptor';
+import AddParticipantsForm from '@/components/AddParticipantsForm.vue';
 import AppButton from '@/components/AppButton.vue';
 import AppModal from '@/components/AppModal.vue';
 import { useFlashMessageStore } from '@/stores/flashMessage';
@@ -293,6 +387,8 @@ export default {
             leagueTypeToDelete: null,
             participantForAction: null,
             participantTypeToDelete: null,
+            teamForAction: null,
+            teamActionType: null,
             selectedLeague: null,
             newSeason: {
                 year: ''
@@ -304,12 +400,24 @@ export default {
             newVolleyLeague: {
                 name: ''
             },
+
+            freePlayers: [],
+            freeTeams: [],
+            selectedParticipants: [],
+            leagueForAddingParticipants: null,
+            leagueSportForAddingParticipants: null,
+
+            leagueAction: null,
+            showLeagueActionModal: false,
+
+            showAddParticipants: false,
             showCreateTennisLeagueForm: false,
             showCreateVolleyLeagueForm: false,
             showSeasonModal: false,
             showDeleteLeagueModal: false,
             showDeleteParticipantModal: false,
-            loading: true
+            loading: true,
+            loadingParticipants: false
         }
     },
     created() {
@@ -395,6 +503,229 @@ export default {
                 this.cancelSeasonAction()
             }
         },
+        async executeLeagueAction() {
+            const league = this.leagueToDelete;
+            const sport = this.leagueTypeToDelete;
+
+            if (!league?.id) return;
+
+            try {
+                if (this.leagueAction === 'start') {
+
+                    if (sport === 'tennis') {
+                        await api.patch(`/matches/${league.id}/generate-matches`);
+                    }
+
+                    if (sport === 'volleyball') {
+                        await api.patch(`/volleyball/volley_leagues/${league.id}/start`);
+                    }
+
+                    this.flash.showMessage(
+                        'Liga bola úspešne spustená.',
+                        'success'
+                    );
+                }
+
+                if (this.leagueAction === 'finish') {
+
+                    if (sport === 'tennis') {
+                        await api.patch(`/leagues/${league.id}/finish`);
+                    }
+
+                    if (sport === 'volleyball') {
+                        await api.patch(`/volleyball/volley_leagues/${league.id}/finish`);
+                    }
+
+                    this.flash.showMessage(
+                        'Liga bola úspešne ukončená.',
+                        'success'
+                    );
+                }
+
+                await this.fetchSeason();
+
+            } catch (err) {
+                this.flash.showMessage(
+                    err.response?.data?.message ||
+                    err.response?.data ||
+                    'Nepodarilo sa vykonať akciu nad ligou.',
+                    'error'
+                );
+            } finally {
+                this.cancelLeagueAction();
+            }
+        },
+        async fetchFreeParticipants(league, sport) {
+            if (!league?.id) return;
+
+            this.loadingParticipants = true;
+
+            this.freePlayers = [];
+            this.freeTeams = [];
+
+            try {
+                if (sport === 'tennis') {
+
+                    if (league.leagueType === 'SINGLES') {
+                        const res = await api.get(
+                            `/players/not-in-league/${league.id}`
+                        );
+
+                        this.freePlayers = res.data;
+
+                    } else {
+                        const res = await api.get(
+                            `/teams/not-in-league/${league.id}`
+                        );
+
+                        this.freeTeams = res.data;
+                    }
+
+                } else if (sport === 'volleyball') {
+
+                    const res = await api.get('/volleyball/teams/');
+
+                    const existingTeamIds = new Set(
+                        (league.teams || []).map(team => team.id)
+                    );
+
+                    this.freeTeams = res.data.filter(
+                        team => !existingTeamIds.has(team.id)
+                    );
+                }
+
+            } catch (error) {
+                console.error(
+                    'Chyba pri načítaní voľných účastníkov:',
+                    error
+                );
+
+                this.flash.showMessage(
+                    'Nepodarilo sa načítať dostupných účastníkov.',
+                    'error'
+                );
+
+            } finally {
+                this.loadingParticipants = false;
+            }
+        },
+        async openAddParticipants(league, sport) {
+            this.leagueForAddingParticipants = league;
+            this.leagueSportForAddingParticipants = sport;
+
+            this.selectedParticipants = [];
+            this.showAddParticipants = true;
+
+            await this.fetchFreeParticipants(league, sport);
+        },
+        closeAddParticipants() {
+            this.showAddParticipants = false;
+            this.leagueForAddingParticipants = null;
+            this.leagueSportForAddingParticipants = null;
+
+            this.selectedParticipants = [];
+            this.freePlayers = [];
+            this.freeTeams = [];
+        },
+        async handleAddParticipants(selectedIds) {
+            const league = this.leagueForAddingParticipants;
+            const sport = this.leagueSportForAddingParticipants;
+
+            if (!league?.id || !selectedIds?.length) {
+                return;
+            }
+
+            this.loadingParticipants = true;
+
+            try {
+                const payload = {
+                    participantIds: selectedIds
+                };
+
+                let response;
+
+                if (sport === 'tennis') {
+                    response = await api.patch(
+                        `/leagues/${league.id}/addParticipants`,
+                        payload
+                    );
+                }
+
+                if (sport === 'volleyball') {
+                    response = await api.patch(
+                        `/volleyball/volley_leagues/${league.id}/addTeams`,
+                        payload
+                    );
+                }
+
+                this.flash.showMessage(
+                    response.data || 'Účastníci boli úspešne pridaní do ligy.',
+                    'success'
+                );
+
+                await this.fetchSeason();
+
+                this.closeAddParticipants();
+
+            } catch (err) {
+                console.error('Chyba pri pridávaní účastníkov:', err);
+
+                this.flash.showMessage(
+                    err.response?.data?.message ||
+                    'Nepodarilo sa pridať účastníkov do ligy.',
+                    'error'
+                );
+
+            } finally {
+                this.loadingParticipants = false;
+            }
+        },
+        async executeTeamAction() {
+            try {
+                const leagueId = this.selectedLeague?.id;
+                const teamId = this.teamForAction?.id;
+
+                if (!leagueId || !teamId) return;
+
+                let response;
+
+                if (this.teamActionType === 'drop') {
+                    response = await api.patch(
+                        `/volleyball/volley_leagues/${leagueId}/dropTeam/${teamId}`
+                    );
+                }
+
+                if (this.teamActionType === 'delete') {
+                    response = await api.patch(
+                        `/volleyball/volley_leagues/${leagueId}/removeTeam/${teamId}`
+                    );
+                }
+
+                this.flash.showMessage(
+                    response?.data || 'Akcia bola úspešne vykonaná.',
+                    'success'
+                );
+
+                await this.fetchSeason();
+
+                // Zachováme otvorenú ligu aj po obnovení dát
+                this.selectedLeague = this.season.volleyLeagues?.find(
+                    league => league.id === leagueId
+                ) || null;
+
+            } catch (err) {
+                console.error('Chyba pri správe tímu:', err);
+
+                this.flash.showMessage(
+                    err.response?.data?.message || 'Nepodarilo sa vykonať akciu.',
+                    'error'
+                );
+            } finally {
+                this.cancelDeleteParticipant();
+                this.teamForAction = null;
+                this.teamActionType = null;
+            }
+        },
         confirmSeasonAction(season, action) {
             this.seasonForAction = season
             this.seasonAction = action
@@ -416,14 +747,63 @@ export default {
             this.showDeleteLeagueModal = false
         },
         confirmDeleteParticipant(type, participant) {
-            this.participantForAction = participant
-            this.participantTypeToDelete = type
-            this.showDeleteParticipantModal = true
+            this.participantForAction = participant;
+            this.participantTypeToDelete = type;
+
+            this.teamForAction = null;
+            this.teamActionType = 'delete';
+
+            this.showDeleteParticipantModal = true;
         },
         cancelDeleteParticipant() {
-            this.participantForAction = null
-            this.participantTypeToDelete = null
-            this.showDeleteParticipantModal = false
+            this.participantForAction = null;
+            this.participantTypeToDelete = null;
+            this.teamForAction = null;
+            this.teamActionType = null;
+            this.showDeleteParticipantModal = false;
+        },
+        confirmDropParticipant(type, id) {
+            let participant = null;
+
+            if (type === 'players') {
+                participant = this.selectedLeague.players?.find(p => p.id === id);
+            } else if (type === 'teams') {
+                participant = this.selectedLeague.teams?.find(t => t.id === id);
+            }
+
+            if (!participant) return;
+
+            this.participantForAction = participant;
+            this.participantTypeToDelete = type;
+
+            this.teamForAction = null;
+            this.teamActionType = 'drop';
+
+            this.showDeleteParticipantModal = true;
+        },
+        confirmDropTeam(league, team) {
+            this.selectedLeague = league;
+            this.teamForAction = team;
+            this.teamActionType = 'drop';
+            this.showDeleteParticipantModal = true;
+        },
+
+        confirmDeleteTeam(league, team) {
+            this.selectedLeague = league;
+            this.teamForAction = team;
+            this.teamActionType = 'delete';
+            this.showDeleteParticipantModal = true;
+        },
+        confirmLeagueAction(league, action, sport = 'tennis') {
+            this.leagueToDelete = league;
+            this.leagueAction = action;
+            this.leagueTypeToDelete = sport;
+            this.showLeagueActionModal = true;
+        },
+        cancelLeagueAction() {
+            this.leagueToDelete = null;
+            this.leagueAction = null;
+            this.showLeagueActionModal = false;
         },
         async removeParticipantFromLeague() {
             try {
@@ -620,12 +1000,9 @@ export default {
                     league => league.leagueType === 'DOUBLES'
                 ),
             };
-        },
-        flash() {
-            return useFlashMessageStore();
         }
     },
-    components: { AppButton, AppModal }
+    components: { AppButton, AppModal, AddParticipantsForm }
 }
 </script>
 
@@ -718,28 +1095,79 @@ export default {
     border-bottom: none;
 }
 
+/* HLAVIČKA LIGY */
+
 .league-card-header {
     display: flex;
     align-items: center;
-    width: 100%;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    background: #242424;
+    border-radius: 8px;
     cursor: pointer;
+    transition: background 0.2s ease;
 }
 
-.league-label {
-    flex: 2;
+.league-card-header:hover {
+    background: #2d2d2d;
+}
+
+.league-main-info {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    flex: 1;
+    min-width: 0;
 }
 
 .league-label h4 {
-    text-align: left;
+    margin: 0;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
 }
 
 .league-stats {
-    flex: 1;
-    color: #c2c2c2;
+    color: #aaa;
+    font-size: 0.85rem;
+    white-space: nowrap;
 }
 
-.league-label h4:hover {
-    color: #FFD700;
+/* STAV LIGY */
+
+.league-status-badge {
+    padding: 0.35rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.status-created {
+    color: #ddd;
+    background: #555;
+}
+
+.status-active {
+    color: #81e6a0;
+    background: rgba(46, 160, 67, 0.18);
+}
+
+.status-finished {
+    color: #ffd27a;
+    background: rgba(220, 160, 40, 0.18);
+}
+
+/* ADMINISTRÁCIA */
+
+.league-admin-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex-shrink: 0;
 }
 
 .league-participants {
@@ -782,6 +1210,12 @@ export default {
     border-radius: 4px;
 }
 
+.add-participants-action {
+    display: flex;
+    justify-content: center;
+    margin: 10px 0 15px;
+}
+
 @media (max-width: 900px) {
     .sports-layout {
         grid-template-columns: 1fr;
@@ -791,12 +1225,23 @@ export default {
         font-size: 1.2rem;
     }
 
-    .league-label h4 {
-        font-size: 1rem;
+    .league-card-header {
+        flex-wrap: wrap;
+        padding: 0.85rem;
+        gap: 0.75rem;
     }
 
-    .league-stats {
-        font-size: 0.8rem;
+    .league-main-info {
+        flex: 1 1 100%;
+        justify-content: space-between;
+    }
+
+    .league-status-badge {
+        margin-right: auto;
+    }
+
+    .league-admin-actions {
+        flex: 1;
     }
 
     .empty-state {

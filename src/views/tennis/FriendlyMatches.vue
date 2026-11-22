@@ -307,7 +307,8 @@ export default {
                 CREATED: 'Čaká na odohranie',
                 FINISHED: 'Odohratý',
                 SCRATCHED: 'Kontumovaný',
-                CANCELLED: 'Zrušený'
+                CANCELLED: 'Zrušený',
+                PENDING_APPROVAL: 'Čaká na schválenie'
 
             };
 
@@ -323,7 +324,8 @@ export default {
                 CREATED: 'status-created',
                 FINISHED: 'status-finished',
                 SCRATCHED: 'status-scratched',
-                CANCELLED: 'status-cancelled'
+                CANCELLED: 'status-cancelled',
+                PENDING_APPROVAL: 'status-pending'
 
             };
 
@@ -546,6 +548,11 @@ export default {
 .status-cancelled {
     color: #f44336;
     background: rgba(244, 67, 54, 0.12);
+}
+
+.status-pending {
+    color: #42a5f5;
+    background: rgba(66, 165, 245, 0.12);
 }
 
 /* STRÁNKOVANIE */

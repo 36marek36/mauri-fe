@@ -113,16 +113,6 @@
                             <div>{{ entry.setsWon }} : {{ entry.setsLost }}</div>
                           </div>
 
-                          <div v-if="isAdmin" class="actions">
-                            <div class="admin-buttons">
-                              <AppButton label="odhlásiť z ligy" type="edit" htmlType="button"
-                                @clicked.stop="dropTeamFromLeague(league.leagueId, entry.teamId)" />
-
-                              <AppButton label="odstrániť z ligy" type="delete" htmlType="button"
-                                @clicked.stop="removeTeamFromLeague(league.leagueId, entry.teamId)" />
-                            </div>
-                          </div>
-
                           <div class="detail-button">
                             <AppButton :label="'Detail tímu'" type="default" htmlType="button"
                               @clicked.stop="goToDetail('teams', entry.teamId)" />
@@ -136,39 +126,12 @@
               </div>
             </section>
 
-
-            <!-- TLAČIDLÁ PRE ADMINA A POUŽÍVATEĽA -->
             <div class="league-actions">
-              <!-- Tlačidlo pre zápasy (vidí ho každý) -->
               <AppButton class="matchesButton"
                 :label="showMatches[league.leagueId] ? 'Skryť zápasy' : 'Zobraziť zápasy'"
                 :icon="showMatches[league.leagueId] ? '🔼' : '📅'" type="default" htmlType="button"
                 @clicked="toggleMatchesVisibility(league.leagueId)" />
 
-              <!-- Tlačidlo pre pridávanie tímov (iba admin) -->
-              <AppButton v-if="isAdmin && league.leagueStatus === 'CREATED'"
-                :label="showAddTeams[league.leagueId] ? 'Skryť dostupné tímy' : 'Pridať tímy do ligy'"
-                :icon="showAddTeams[league.leagueId] ? '✖️' : '➕'" type="default" htmlType="button"
-                @clicked="toggleTeamsVisibility(league.leagueId)" />
-            </div>
-
-            <!-- SEKCIU S VÝBEROM ZOBRAZÍME IBA AK JE ZAPNUTÁ A SÚ DOSTUPNÉ TÍMY -->
-            <div v-if="showAddTeams[league.leagueId]" class="list-or-nothing">
-              <div v-if="availableTeamsForLeague(league).length">
-                <div class="team-selection">
-                  <label v-for="team in availableTeamsForLeague(league)" :key="team.id" class="team-checkbox">
-                    <input type="checkbox" :value="team.id" v-model="selectedTeamIds[league.leagueId]" />
-                    <span>{{ team.name }}</span>
-                  </label>
-                </div>
-
-                <AppButton label="Uložiť vybrané tímy" icon="💾" type="create" htmlType="button"
-                  @clicked="addTeamsAndClose(league.leagueId)" />
-              </div>
-
-              <p v-else>
-                Všetky dostupné tímy už sú v tejto lige.
-              </p>
             </div>
 
             <!-- SEKCIA ZÁPASOV -->
@@ -205,16 +168,16 @@
               <h3 v-else class="center-title">Žiadne zápasy pre túto ligu.</h3>
             </section>
 
-          </div> <!-- Koniec cyklu v-for="league in volleyLeagues" -->
-        </div> <!-- Koniec v-if="volleyLeagues.length" -->
+          </div>
+        </div> 
 
         <p v-else>
           V aktuálnej sezóne zatiaľ nie sú vytvorené žiadne volejbalové ligy.
         </p>
 
-      </div> <!-- Koniec <div v-else class="league"> z 1. časti -->
-    </div> <!-- Koniec <div class="right-side"> -->
-  </div> <!-- Koniec <div class="main-layout"> -->
+      </div> 
+    </div> 
+  </div>
 </template>
 
 <script>
@@ -232,10 +195,7 @@ export default {
       loading: true,
       errorMessage: '',
       volleyLeagues: [],
-      teams: [],
       leagueStandings: {},
-      selectedTeamIds: {},
-      showAddTeams: {},
       showMatches: {},
       showStandings: {},
       leagueMatches: {},
@@ -263,7 +223,6 @@ export default {
 
     // 3. Ostatné číselníky
     await this.fetchVolleyLeagues();
-    await this.fetchTeams();
 
     this.loading = false; // Vypneme loading na samom konci, keď je všetko pripravené
   },
@@ -276,12 +235,6 @@ export default {
         this.volleyLeagues = response.data;
 
         this.volleyLeagues.forEach(league => {
-          if (!Array.isArray(this.selectedTeamIds[league.leagueId])) {
-            this.selectedTeamIds[league.leagueId] = [];
-          }
-          if (this.showAddTeams[league.leagueId] === undefined) {
-            this.showAddTeams[league.leagueId] = false;
-          }
           // Inicializácia pre zápasy
           if (this.showMatches[league.leagueId] === undefined) {
             this.showMatches[league.leagueId] = false;
@@ -304,14 +257,6 @@ export default {
       }
     },
 
-    async fetchTeams() {
-      try {
-        const response = await api.get('/volleyball/teams/');
-        this.teams = response.data;
-      } catch (err) {
-        console.error('Chyba pri načítavaní tímov:', err);
-      }
-    },
     async fetchStats(leagueId, forceRefresh = false) {
       // Ak už štatistiky máme, neťaháme ich znova
       if (!forceRefresh && this.leagueStandings[leagueId] && this.leagueStandings[leagueId].length > 0) {
@@ -325,21 +270,6 @@ export default {
         console.error(`Chyba pri načítavaní štatistík pre ligu ${leagueId}:`, err);
       }
     },
-
-    toggleTeamsVisibility(leagueId) {
-      this.showAddTeams[leagueId] = !this.showAddTeams[leagueId];
-    },
-    // Po úspešnom pridaní tímov rovno skryje formulár
-    async addTeamsAndClose(leagueId) {
-      const originalLength = this.selectedTeamIds[leagueId]?.length || 0;
-      await this.addTeamsToLeague(leagueId);
-
-      // Ak uloženie prebehlo úspešne (vymazali sa označené ID), formulár schováme
-      if (originalLength > 0 && this.selectedTeamIds[leagueId].length === 0) {
-        this.showAddTeams[leagueId] = false;
-      }
-    },
-
     initHeader() {
       if (!this.isLoggedIn) {
         this.header.setTitle('Handlovská', ' Beachvolejbalová liga');
@@ -356,102 +286,6 @@ export default {
       );
     },
 
-    async addTeamsToLeague(leagueId) {
-      const teamIds = this.selectedTeamIds[leagueId] || [];
-
-      if (!teamIds.length) {
-        this.errorMessage = 'Najskôr vyber aspoň jeden tím.';
-        return;
-      }
-
-      try {
-        this.loading = true;
-        this.errorMessage = '';
-
-        await api.patch(
-          `/volleyball/volley_leagues/${leagueId}/addTeams`,
-          {
-            participantIds: teamIds
-          }
-        );
-
-        this.flash.showMessage('✅ Tímy boli úspešne pridané do ligy.', 'success')
-
-        this.selectedTeamIds[leagueId] = [];
-
-
-        await this.fetchVolleyLeagues()
-        await this.fetchStats(leagueId, true)
-
-      } catch (err) {
-        console.error(
-          'Chyba pri pridávaní tímov do ligy:',
-          err
-        );
-
-        this.errorMessage =
-          'Nepodarilo sa pridať tímy do ligy.';
-      } finally {
-        this.loading = false;
-      }
-    },
-    availableTeamsForLeague(league) {
-      const existingTeamIds = new Set(
-        (league.teams || []).map(team => team.id)
-      );
-
-      return this.teams.filter(
-        team => !existingTeamIds.has(team.id)
-      );
-    },
-    async removeTeamFromLeague(leagueId, teamId) {
-      // Dobrým zvykom je pridať rýchle potvrdenie, aby admin neodstránil tím omylom
-      if (!confirm('Naozaj chcete odstrániť tento tím z ligy?')) {
-        return;
-      }
-
-      try {
-        this.loading = true;
-        this.errorMessage = '';
-
-        // Presné volanie na váš @PatchMapping("/{leagueId}/removeTeam/{teamId}")
-        await api.patch(`/volleyball/volley_leagues/${leagueId}/removeTeam/${teamId}`);
-
-        this.flash.showMessage('✅ Tím bol úspešne odstránený z ligy.', 'info')
-
-        // Po úspešnom odstránení znova načítame ligy, aby sa zoznam okamžite aktualizoval
-        await this.fetchVolleyLeagues();
-        await this.fetchStats(leagueId, true);
-
-      } catch (err) {
-        console.error('Chyba pri odstraňovaní tímu z ligy:', err);
-        this.errorMessage = 'Nepodarilo sa odstrániť tím z ligy.';
-      } finally {
-        this.loading = false;
-      }
-    },
-    async dropTeamFromLeague(leagueId, teamId) {
-      if (!confirm('Naozaj chcete odhlásiť tento tím z ligy?')) {
-        return;
-      }
-      try {
-        this.loading = true;
-        this.errorMessage = '';
-
-        const response = await api.patch(`/volleyball/volley_leagues/${leagueId}/dropTeam/${teamId}`)
-
-        this.flash.showMessage(response.data, 'info')
-
-        await this.fetchVolleyLeagues();
-        await this.fetchStats(leagueId, true);
-
-      } catch (err) {
-        console.error('Chyba pri odhlasovaní tímu z ligy:', err);
-        this.flash.showMessage('Nepodarilo sa odhlásiť tím z ligy.', 'error');
-      } finally {
-        this.loading = false;
-      }
-    },
     async toggleMatchesVisibility(leagueId) {
       if (this.showMatches[leagueId]) {
         this.showMatches[leagueId] = false;

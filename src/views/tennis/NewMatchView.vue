@@ -50,7 +50,8 @@
 
                                     <h3>Môj tím</h3>
 
-                                    <select v-model="selectedMyTeam">
+                                    <!-- Používateľ má aspoň jeden tím -->
+                                    <select v-if="myTeams.length > 0" v-model="selectedMyTeam">
                                         <option :value="null" disabled>
                                             Vyber svoj tím
                                         </option>
@@ -60,7 +61,8 @@
                                         </option>
                                     </select>
 
-                                    <div v-if="!myTeams.length && !loading" class="empty-message">
+                                    <!-- Používateľ nie je členom žiadneho tímu -->
+                                    <div v-else-if="!loading" class="empty-message">
                                         Nie si členom žiadneho tímu.
                                     </div>
 
