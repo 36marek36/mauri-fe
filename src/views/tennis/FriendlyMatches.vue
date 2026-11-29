@@ -76,7 +76,8 @@
 
                             <div class="match-result">
 
-                                <template v-if="match.status === 'FINISHED' || match.status === 'SCRATCHED'">
+                                <template
+                                    v-if="match.status === 'FINISHED' || match.status === 'SCRATCHED' || match.status === 'PENDING_APPROVAL'">
 
                                     <div class="main-score">
                                         {{ match.result?.score1 ?? '-' }}
@@ -115,16 +116,27 @@
 
                         </div>
                         <!-- ZADANIE VÝSLEDKU -->
-                        <div v-if="canEnterResult(match)" class="enter-result">
+                        <div v-if="canEnterResult(match)">
 
-                            <AppButton :label="['FINISHED', 'SCRATCHED'].includes(match.status)
+                            <AppButton :label="match.status === 'PENDING_APPROVAL'
                                 ? 'Opraviť výsledok'
                                 : 'Zadať výsledok'" type="create" @clicked="openResultForm(match)" />
 
                         </div>
 
+                        <!-- SCHVÁLENIE / ZAMIETNUTIE VÝSLEDKU -->
+                        <div v-if="isAdmin && match.status === 'PENDING_APPROVAL'" class="approval-actions">
+
+                            <AppButton label="Schváliť výsledok" type="create"
+                                @clicked="openMatchActionModal(match, 'approve')" />
+
+                            <AppButton label="Zamietnuť výsledok" type="delete"
+                                @clicked="openMatchActionModal(match, 'reject')" />
+
+                        </div>
+
                         <!-- FORMULÁR VÝSLEDKU -->
-                        <div v-if="selectedMatchForResult?.id === match.id" class="result-form">
+                        <div v-if="selectedMatchForResult?.id === match.id">
 
                             <AddMatchResult :key="selectedMatchForResult.id" :match="selectedMatchForResult"
                                 :leagueType="selectedMatchType" @result-submitted="onResultSubmitted" />
@@ -161,12 +173,16 @@
         </div>
 
     </div>
+
+    <AppModal :visible="showConfirmModal" :title="confirmTitle" :message="confirmMessage" @confirm="executeMatchAction"
+        @cancel="closeConfirmModal" />
 </template>
 
 <script>
 import api from '@/axios-interceptor';
 import AddMatchResult from '@/components/AddMatchResult.vue';
 import AppButton from '@/components/AppButton.vue';
+import AppModal from '@/components/AppModal.vue';
 import { useHeaderStore } from '@/stores/header';
 import { useUserStore } from '@/stores/user';
 
@@ -175,7 +191,7 @@ export default {
     name: 'FriendlyMatches',
 
     components: {
-        AppButton, AddMatchResult
+        AppButton, AddMatchResult,AppModal
     },
 
     data() {
@@ -187,6 +203,10 @@ export default {
             matches: [],
             selectedMatchForResult: null,
             selectedMatchType: 'SINGLES',
+
+            showConfirmModal: false,
+            selectedMatchForAction: null,
+            selectedMatchAction: null,
 
             page: 0,
             size: 10,
@@ -364,14 +384,12 @@ export default {
             return false;
         },
 
-        // KONTROLA, ČI MÔŽE POUŽÍVATEĽ ZADAŤ VÝSLEDOK
+        // KONTROLA, ČI MÔŽE POUŽÍVATEĽ ZADAŤ ALEBO OPRAVIŤ VÝSLEDOK
         canEnterResult(match) {
-
             return (
-                ['CREATED', 'FINISHED', 'SCRATCHED'].includes(match.status) &&
+                ['CREATED', 'PENDING_APPROVAL'].includes(match.status) &&
                 this.isUserPlayerInMatch(match)
             );
-
         },
 
         // OTVORENIE FORMULÁRA VÝSLEDKU
@@ -391,10 +409,83 @@ export default {
 
             await this.loadMatches();
 
-        }
+        },
 
+        // OTVORENIE POTVRDZOVACIEHO MODALU
+        openMatchActionModal(match, action) {
+
+            this.selectedMatchForAction = match;
+            this.selectedMatchAction = action;
+            this.showConfirmModal = true;
+
+        },
+
+        // ZATVORENIE MODALU
+        closeConfirmModal() {
+
+            this.showConfirmModal = false;
+            this.selectedMatchForAction = null;
+            this.selectedMatchAction = null;
+
+        },
+
+        // VYKONANIE POTVRDENEJ AKCIE
+        async executeMatchAction() {
+
+            const match = this.selectedMatchForAction;
+            const action = this.selectedMatchAction;
+
+            if (!match || !action) {
+                return;
+            }
+
+            try {
+
+                if (action === 'approve') {
+
+                    await api.patch(`/matches/${match.id}/approve`);
+
+                } else if (action === 'reject') {
+
+                    await api.delete(`/matches/${match.id}/reject`);
+
+                }
+
+                this.closeConfirmModal();
+
+                await this.loadMatches();
+
+            } catch (err) {
+
+                console.error('Chyba pri spracovaní výsledku:', err);
+
+                alert(
+                    action === 'approve'
+                        ? 'Nepodarilo sa schváliť výsledok zápasu.'
+                        : 'Nepodarilo sa zamietnuť výsledok zápasu.'
+                );
+
+            }
+
+        },
+
+    },
+    computed: {
+        isAdmin() {
+            return this.userStore.isAdmin;
+        },
+        confirmTitle() {
+            return this.selectedMatchAction === 'approve'
+                ? 'Schválenie výsledku'
+                : 'Zamietnutie výsledku';
+        },
+
+        confirmMessage() {
+            return this.selectedMatchAction === 'approve'
+                ? 'Naozaj chceš schváliť výsledok tohto zápasu?'
+                : 'Naozaj chceš zamietnuť výsledok a vymazať celý zápas?';
+        },
     }
-
 };
 </script>
 
@@ -553,6 +644,13 @@ export default {
 .status-pending {
     color: #42a5f5;
     background: rgba(66, 165, 245, 0.12);
+}
+
+.approval-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 15px;
 }
 
 /* STRÁNKOVANIE */

@@ -38,6 +38,8 @@
                 <AppButton v-if="season.status === 'ACTIVE'" label="Ukončiť sezónu" type="delete" htmlType="button"
                     @clicked="confirmSeasonAction(season, 'finish')" />
 
+                <AppButton label="Naplánovať zápasy" type="create" icon="📅" @clicked="showMatchScheduling = true" />
+
             </div>
         </div>
 
@@ -339,6 +341,9 @@
             : 'Pridať tímy do ligy'" :submitLabel="leagueForAddingParticipants?.leagueType === 'SINGLES'
                 ? 'Pridať hráčov'
                 : 'Pridať tímy'" @submit="handleAddParticipants" @close="closeAddParticipants" />
+
+    <MatchScheduling v-if="showMatchScheduling" :season="season" @close="showMatchScheduling = false" />
+
     <AppModal :visible="showSeasonModal" :message="seasonActionMessage" @confirm="executeSeasonAction"
         @cancel="cancelSeasonAction" />
     <AppModal :visible="showDeleteLeagueModal" :message="`Naozaj chcete zmazať ligu: ${leagueToDelete?.name}?`"
@@ -373,6 +378,7 @@ import api from '@/axios-interceptor';
 import AddParticipantsForm from '@/components/AddParticipantsForm.vue';
 import AppButton from '@/components/AppButton.vue';
 import AppModal from '@/components/AppModal.vue';
+import MatchScheduling from '@/components/MatchScheduling.vue';
 import { useFlashMessageStore } from '@/stores/flashMessage';
 import { inflection } from '@/utils/inflection';
 
@@ -410,6 +416,7 @@ export default {
             leagueAction: null,
             showLeagueActionModal: false,
 
+            showMatchScheduling: false,
             showAddParticipants: false,
             showCreateTennisLeagueForm: false,
             showCreateVolleyLeagueForm: false,
@@ -1002,7 +1009,7 @@ export default {
             };
         }
     },
-    components: { AppButton, AppModal, AddParticipantsForm }
+    components: { AppButton, AppModal, AddParticipantsForm, MatchScheduling }
 }
 </script>
 

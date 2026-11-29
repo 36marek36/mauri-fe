@@ -4,45 +4,104 @@
     </div>
     <div class="right-side">
 
+
+
       <div class="ticker-container">
         <div class="ticker">
 
           <!-- NEPRIHLÁSENÝ POUŽÍVATEĽ -->
           <template v-if="!isLoggedIn">
+
             <strong class="ticker-title">
               Vitaj medzi hráčmi handlovskej tenisovej ligy!
             </strong>
+
             &nbsp; Registruj sa a získaj prístup ku všetkým možnostiam ligy:
+
             <span class="ticker-item">• Vytvor si účet</span>
             <span class="ticker-item">• Nastav si hráčsky profil</span>
             <span class="ticker-item">• Prihlás sa do ligy</span>
-            <span class="ticker-item">• Čakajú ťa zápasy, výsledky a porovnanie s ostatnými hráčmi.</span>
+            <span class="ticker-item">
+              • Čakajú ťa zápasy, výsledky a porovnanie s ostatnými hráčmi.
+            </span>
+
           </template>
 
-          <!-- PRIHLÁSENÝ, ALE BEZ HRÁČA -->
-          <template v-else-if="!hasPlayer">
-            <strong class="ticker-title">
-              Dokonči svoj hráčsky profil!
-            </strong>
-            &nbsp; Aby si sa mohol zapojiť do líg a hrať zápasy, potrebuješ si vytvoriť profil hráča.
-            <span class="ticker-item">• Je to rýchle – zaberie to len pár sekúnd.</span>
-          </template>
-
-          <!-- PRIHLÁSENÝ S HRÁČOM -->
+          <!-- PRIHLÁSENÝ POUŽÍVATEĽ -->
           <template v-else>
+
+            <!-- UVÍTANIE -->
             <strong class="ticker-title">
-              Vitaj, {{ firstName }}!
+              <template v-if="hasPlayer">
+                Vitaj, {{ firstName }}!
+              </template>
+              <template v-else>
+                Dokonči svoj hráčsky profil!
+              </template>
             </strong>
-            <span class="ticker-item">
-              Prajeme ti veľa úspešných zápasov v handlovskej tenisovej lige!
+
+            <span v-if="!hasPlayer" class="ticker-item">
+              Aby si sa mohol zapojiť do líg a hrať zápasy,
+              potrebuješ si vytvoriť profil hráča.
             </span>
-            <span class="ticker-item">
-              • Nech sa ti darí na kurte!
+
+            <!-- DNEŠNÉ ZÁPASY -->
+            <span class="ticker-item ticker-schedule-title">
+              🎾 DNEŠNÉ ZÁPASY:
             </span>
+
+            <template v-if="todayMatches.length">
+
+
+              <span v-for="match in todayMatches" :key="match.id" class="ticker-item ticker-match">
+                <span class="match-time">
+                  🕒 {{ match.startTime?.substring(0, 5) }} - {{ match.endTime?.substring(0, 5) }}
+                </span>
+
+                <span class="match-league">
+                  {{ match.leagueName }}
+                </span>
+
+                <strong class="match-players">
+                  <template v-if="match.matchType === 'SINGLES'">
+                    {{ match.homePlayerName }} vs {{ match.awayPlayerName }}
+                  </template>
+                  <template v-else>
+                    {{ match.homeTeamName }} vs {{ match.awayTeamName }}
+                  </template>
+                </strong>
+
+                <span class="match-court">
+                  🎾 {{ formatCourt(match.court) }}
+                </span>
+              </span>
+
+
+            </template>
+
+            <span v-else class="ticker-item">
+              Dnes nie sú na programe žiadne zápasy.
+            </span>
+
+            <!-- DODATOČNÉ INFORMÁCIE PRE HRÁČA -->
+            <template v-if="hasPlayer">
+
+              <span class="ticker-item">
+                Prajeme ti veľa úspešných zápasov v handlovskej tenisovej lige!
+              </span>
+
+              <span class="ticker-item">
+                • Nech sa ti darí na kurte!
+              </span>
+
+            </template>
+
           </template>
 
         </div>
       </div>
+
+
 
       <!-- LOADING -->
       <p v-if="loading">
@@ -192,6 +251,7 @@ export default {
       loading: true,
       errorMessage: '',
       matchActivities: [],
+      todayMatches: [],
       header: useHeaderStore(),
       userStore: useUserStore()
     }
@@ -205,12 +265,23 @@ export default {
 
     await this.loadMatchActivities();
 
-    // Ak sezóna beží (máme ID), stiahneme zápasy
-    // if (this.hasCurrentSeason) {
-    //   await this.loadMatchActivities();
-    // }
+    if (this.isLoggedIn) {
+      await this.fetchScheduledMatches();
+    }
 
     this.loading = false;
+  },
+
+  watch: {
+    isLoggedIn(newValue) {
+
+      if (newValue) {
+        this.fetchScheduledMatches();
+      } else {
+        this.todayMatches = [];
+      }
+
+    }
   },
 
   methods: {
@@ -261,7 +332,43 @@ export default {
       const entity = this.getSideEntity(match, sideKey);
       return match.result?.winnerId === entity?.id;
     },
-    inflection
+    inflection,
+    async fetchScheduledMatches() {
+
+      if (!this.isLoggedIn) {
+        this.todayMatches = [];
+        return;
+      }
+
+      try {
+
+        const response = await api.get('/match-schedules/today');
+
+        // Medzitým sa používateľ mohol odhlásiť
+        if (!this.isLoggedIn) {
+          return;
+        }
+
+        this.todayMatches = response.data || [];
+
+        this.todayMatches.sort((a, b) =>
+          a.startTime.localeCompare(b.startTime)
+        );
+
+      } catch (err) {
+
+        console.error('Chyba pri načítaní dnešných zápasov:', err);
+
+      }
+
+    },
+    formatCourt(court) {
+      if (!court) return 'Kurt neurčený';
+
+      return court
+        .replace('COURT_', 'Kurt ')
+        .replace('_', ' ');
+    },
   },
 
   computed: {
@@ -374,6 +481,42 @@ export default {
 .ticker-container:hover .ticker {
   animation-play-state: paused;
 }
+
+.ticker-match {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: 25px;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+.match-time {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--primary-color);
+  white-space: nowrap;
+}
+
+.match-league {
+  font-size: 0.85rem;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.match-players {
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.match-court {
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
 
 .list-or-nothing {
   overflow-y: auto;

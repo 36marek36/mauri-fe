@@ -117,14 +117,6 @@ const router = createRouter({
       }
     },
     {
-      path: '/tennis/seasons',
-      name: 'seasons',
-      component: () => import('../views/tennis/SeasonsView.vue'),
-      meta: {
-        background: 'tennis'
-      }
-    },
-    {
       path: '/tennis/seasons/archive',
       name: 'seasonsArchive',
       component: () => import('../views/tennis/SeasonsArchiveView.vue'),
