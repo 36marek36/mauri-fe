@@ -1,5 +1,5 @@
 <template>
-  <button class="app-button" :class="buttonClass" @pointerup="handleClick" @click.stop :disabled="disabled"
+  <button class="app-button" :class="buttonClass" @pointerup.stop="handleClick" :disabled="disabled"
     :type="htmlType">
     <span v-if="icon" class="icon">{{ icon }}</span>
     <span>{{ label }}</span>
