@@ -259,6 +259,7 @@ export default {
     max-height: 90vh;
 
     padding: 25px;
+    overflow-y: auto;
 
     background: #171717;
 

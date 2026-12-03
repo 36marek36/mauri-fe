@@ -1,7 +1,7 @@
 <template>
-    <div class="match-scheduling-overlay">
+    <Teleport to="body">
+        <div class="match-scheduling-overlay">
 
-        <div class="list-or-nothing">
             <div class="match-scheduling-modal">
                 <!-- HLAVIČKA -->
                 <div class="scheduling-header">
@@ -92,10 +92,6 @@
 
                                     <div>
                                         <h4>{{ league.name }}</h4>
-
-                                        <span>
-                                            {{ league.teams?.length || 0 }} tímov
-                                        </span>
                                     </div>
 
                                     <span>
@@ -147,89 +143,85 @@
 
             </div>
 
-        </div>
+            <!-- MODÁLNE OKNO PLÁNOVANIA -->
+            <div v-if="showScheduleModal" class="schedule-modal-overlay">
 
-        <!-- MODÁLNE OKNO PLÁNOVANIA -->
-        <div v-if="showScheduleModal" class="schedule-modal-overlay">
+                <div class="schedule-modal">
 
-            <div class="schedule-modal">
+                    <div class="schedule-modal-header">
+                        <h3>📅 Naplánovať zápas</h3>
+                    </div>
 
-                <div class="schedule-modal-header">
-                    <h3>📅 Naplánovať zápas</h3>
+                    <div class="schedule-match-info">
 
-                    <button @click="closeScheduleModal">
-                        ✕
-                    </button>
-                </div>
+                        <template v-if="selectedMatch?.matchType === 'SINGLES'">
 
-                <div class="schedule-match-info">
+                            <strong>{{ selectedMatch.homePlayer?.name }}</strong>
+                            <span>VS</span>
+                            <strong>{{ selectedMatch.awayPlayer?.name }}</strong>
 
-                    <template v-if="selectedMatch?.matchType === 'SINGLES'">
+                        </template>
 
-                        <strong>{{ selectedMatch.homePlayer?.name }}</strong>
-                        <span>VS</span>
-                        <strong>{{ selectedMatch.awayPlayer?.name }}</strong>
+                        <template v-else>
 
-                    </template>
+                            <strong>{{ selectedMatch.homeTeam?.name }}</strong>
+                            <span>VS</span>
+                            <strong>{{ selectedMatch.awayTeam?.name }}</strong>
 
-                    <template v-else>
-
-                        <strong>{{ selectedMatch.homeTeam?.name }}</strong>
-                        <span>VS</span>
-                        <strong>{{ selectedMatch.awayTeam?.name }}</strong>
-
-                    </template>
-
-                </div>
-
-                <div class="schedule-form">
-
-                    <label>Dátum zápasu</label>
-
-                    <input type="date" v-model="scheduleForm.scheduledDate" required />
-
-                    <div class="schedule-time-row">
-
-                        <div>
-                            <label>Začiatok</label>
-
-                            <input type="time" v-model="scheduleForm.startTime" required />
-                        </div>
-
-                        <div>
-                            <label>Koniec</label>
-
-                            <input type="time" v-model="scheduleForm.endTime" required />
-                        </div>
+                        </template>
 
                     </div>
 
-                    <label>Kurt</label>
+                    <div class="schedule-form">
 
-                    <select v-model="scheduleForm.court" required>
+                        <label>Dátum zápasu</label>
 
-                        <option value="" disabled>
-                            Vyber kurt
-                        </option>
+                        <input type="date" v-model="scheduleForm.scheduledDate" required />
 
-                        <option v-for="court in courts" :key="court.value" :value="court.value">
-                            {{ court.label }}
-                        </option>
+                        <div class="schedule-time-row">
 
-                    </select>
+                            <div>
+                                <label>Začiatok</label>
 
-                    <p v-if="scheduleError" class="schedule-error">
-                        {{ scheduleError }}
-                    </p>
+                                <input type="time" v-model="scheduleForm.startTime" required />
+                            </div>
 
-                </div>
+                            <div>
+                                <label>Koniec</label>
 
-                <div class="schedule-modal-actions">
+                                <input type="time" v-model="scheduleForm.endTime" required />
+                            </div>
 
-                    <AppButton label="Zrušiť" type="default" @clicked="closeScheduleModal" />
+                        </div>
 
-                    <AppButton :label="isEditingSchedule ? 'Uložiť zmeny' : 'Naplánovať zápas'" type="create"
-                        @clicked="saveMatchSchedule" />
+                        <label>Kurt</label>
+
+                        <select v-model="scheduleForm.court" required>
+
+                            <option value="" disabled>
+                                Vyber kurt
+                            </option>
+
+                            <option v-for="court in courts" :key="court.value" :value="court.value">
+                                {{ court.label }}
+                            </option>
+
+                        </select>
+
+                        <p v-if="scheduleError" class="schedule-error">
+                            {{ scheduleError }}
+                        </p>
+
+                    </div>
+
+                    <div class="schedule-modal-actions">
+
+                        <AppButton label="Zrušiť" type="default" @clicked="closeScheduleModal" />
+
+                        <AppButton :label="isEditingSchedule ? 'Uložiť zmeny' : 'Naplánovať zápas'" type="create"
+                            @clicked="saveMatchSchedule" />
+
+                    </div>
 
                 </div>
 
@@ -237,7 +229,8 @@
 
         </div>
 
-    </div>
+    </Teleport>
+
 </template>
 
 <script>
@@ -508,21 +501,17 @@ export default {
     position: fixed;
     inset: 0;
     z-index: 1000;
-    background: rgba(0, 0, 0, 1);
+    background: #000;
     display: flex;
     justify-content: center;
     align-items: center;
     padding: 20px;
-}
-.list-or-nothing {
-    max-width: 1000px;
-    max-height: 60vh;
-    margin-top: 30px;
-    min-height: 0;
+    box-sizing: border-box;
 }
 
 .match-scheduling-modal {
     width: 100%;
+    max-width: 850px;
     overflow-y: auto;
     padding: 24px;
 }
@@ -549,7 +538,7 @@ export default {
 }
 
 .scheduling-league {
-    border: 1px solid var(--border-color, #ddd);
+    border: 1px solid #ddd;
     border-radius: 8px;
     margin-bottom: 10px;
     overflow: hidden;
@@ -573,7 +562,7 @@ export default {
 
 .scheduling-matches {
     padding: 15px;
-    border-top: 1px solid var(--border-color, #ddd);
+    border-top: 1px solid #ddd;
 }
 
 .scheduling-round {
@@ -593,6 +582,7 @@ export default {
     margin-bottom: 8px;
     border-radius: 6px;
     text-align: center;
+    cursor: pointer;
 }
 
 .empty-state {
@@ -605,7 +595,7 @@ export default {
     position: fixed;
     inset: 0;
     z-index: 1100;
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.9);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -613,8 +603,8 @@ export default {
 }
 
 .schedule-modal {
-    background: var(--card-background, #494949);
-    color: var(--text-color, #222);
+    background: #000;
+    color: #242424;
     width: 100%;
     max-width: 450px;
     padding: 25px;
@@ -646,7 +636,7 @@ export default {
     align-items: center;
     gap: 10px;
     padding: 15px;
-    background: var(--secondary-background, #f3f3f3);
+    background: #f3f3f3;
     border-radius: 8px;
     margin-bottom: 20px;
     text-align: center;
@@ -668,7 +658,7 @@ export default {
 .schedule-form select {
     width: 100%;
     padding: 11px;
-    border: 1px solid var(--border-color, #ddd);
+    border: 1px solid #ddd;
     border-radius: 6px;
     box-sizing: border-box;
 }
@@ -701,13 +691,44 @@ export default {
 }
 
 @media (max-width: 768px) {
-    .match-scheduling-modal {
-        padding: 15px;
+    .match-scheduling-overlay {
+        padding: 0;
+        align-items: stretch;
+        justify-content: stretch;
+
+        width: 100%;
+        height: 100%;
+
+        overflow: hidden;
     }
 
-    .scheduling-match {
-        font-size: 0.85rem;
-        gap: 5px;
+    .match-scheduling-modal {
+        width: 100%;
+        height: 100%;
+        max-height: none;
+
+        padding: 15px;
+        overflow-y: auto;
+        box-sizing: border-box;
+
+        border-radius: 0;
+    }
+
+    .schedule-modal-overlay {
+        padding: 0;
+        align-items: stretch;
+    }
+
+    .schedule-modal {
+        width: 100%;
+        max-width: none;
+        min-height: 100%;
+
+        border-radius: 0;
+        border: none;
+
+        box-sizing: border-box;
+        overflow-y: auto;
     }
 }
 </style>

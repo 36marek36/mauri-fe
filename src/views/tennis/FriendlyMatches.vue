@@ -125,7 +125,7 @@
                         </div>
 
                         <!-- SCHVÁLENIE / ZAMIETNUTIE VÝSLEDKU -->
-                        <div v-if="isAdmin && match.status === 'PENDING_APPROVAL'" class="approval-actions">
+                        <div v-if="canApproveResult(match)" class="approval-actions">
 
                             <AppButton label="Schváliť výsledok" type="create"
                                 @clicked="openMatchActionModal(match, 'approve')" />
@@ -133,6 +133,15 @@
                             <AppButton label="Zamietnuť výsledok" type="delete"
                                 @clicked="openMatchActionModal(match, 'reject')" />
 
+                        </div>
+
+                        <!-- INFORMÁCIA PRE HRÁČA/TÍM, KTORÝ ZADAL VÝSLEDOK -->
+                        <div v-else-if="
+                            match.status === 'PENDING_APPROVAL' &&
+                            isUserPlayerInMatch(match) &&
+                            !canApproveResult(match)
+                        " class="waiting-approval">
+                            Čaká sa na potvrdenie súpera.
                         </div>
 
                         <!-- FORMULÁR VÝSLEDKU -->
@@ -191,7 +200,7 @@ export default {
     name: 'FriendlyMatches',
 
     components: {
-        AppButton, AddMatchResult,AppModal
+        AppButton, AddMatchResult, AppModal
     },
 
     data() {
@@ -361,7 +370,7 @@ export default {
                 return false;
             }
 
-            if (this.selectedMatchType === 'SINGLES') {
+            if (match.matchType === 'SINGLES') {
 
                 return (
                     String(match.homePlayer?.id) === String(playerId) ||
@@ -370,7 +379,7 @@ export default {
 
             }
 
-            if (this.selectedMatchType === 'DOUBLES') {
+            if (match.matchType === 'DOUBLES') {
 
                 return (
                     String(match.homeTeam?.player1?.id) === String(playerId) ||
@@ -386,10 +395,54 @@ export default {
 
         // KONTROLA, ČI MÔŽE POUŽÍVATEĽ ZADAŤ ALEBO OPRAVIŤ VÝSLEDOK
         canEnterResult(match) {
-            return (
-                ['CREATED', 'PENDING_APPROVAL'].includes(match.status) &&
-                this.isUserPlayerInMatch(match)
-            );
+
+            const playerId = String(this.userStore.user?.playerId || '');
+
+            if (!playerId || !this.isUserPlayerInMatch(match)) {
+                return false;
+            }
+
+            if (match.status === 'CREATED') {
+                return true;
+            }
+
+            if (match.status === 'PENDING_APPROVAL') {
+
+                const submittedBy = String(match.result?.submittedBy || '');
+
+                if (!submittedBy) {
+                    return false;
+                }
+
+                const homePlayerIds = match.matchType === 'SINGLES'
+                    ? [match.homePlayer?.id].filter(Boolean).map(String)
+                    : [
+                        match.homeTeam?.player1?.id,
+                        match.homeTeam?.player2?.id
+                    ].filter(Boolean).map(String);
+
+                const awayPlayerIds = match.matchType === 'SINGLES'
+                    ? [match.awayPlayer?.id].filter(Boolean).map(String)
+                    : [
+                        match.awayTeam?.player1?.id,
+                        match.awayTeam?.player2?.id
+                    ].filter(Boolean).map(String);
+
+                const submittedByHome = homePlayerIds.includes(submittedBy);
+                const submittedByAway = awayPlayerIds.includes(submittedBy);
+
+                if (submittedByHome === submittedByAway) {
+                    return false;
+                }
+
+                const submittingTeam = submittedByHome
+                    ? homePlayerIds
+                    : awayPlayerIds;
+
+                return submittingTeam.includes(playerId);
+            }
+
+            return false;
         },
 
         // OTVORENIE FORMULÁRA VÝSLEDKU
@@ -468,12 +521,50 @@ export default {
             }
 
         },
+        // KONTROLA, ČI MÔŽE POUŽÍVATEĽ SCHVÁLIŤ VÝSLEDOK
+        canApproveResult(match) {
 
+            const playerId = String(this.userStore.user?.playerId || '');
+            const submittedBy = String(match.result?.submittedBy || '');
+
+            if (!playerId || !submittedBy || match.status !== 'PENDING_APPROVAL') {
+                return false;
+            }
+
+            // Používateľ musí byť účastníkom zápasu
+            if (!this.isUserPlayerInMatch(match)) {
+                return false;
+            }
+
+            // Autor výsledku musí patriť presne do jedného tímu
+            const homePlayerIds = match.matchType === 'SINGLES'
+                ? [match.homePlayer?.id].filter(Boolean).map(String)
+                : [
+                    match.homeTeam?.player1?.id,
+                    match.homeTeam?.player2?.id
+                ].filter(Boolean).map(String);
+
+            const awayPlayerIds = match.matchType === 'SINGLES'
+                ? [match.awayPlayer?.id].filter(Boolean).map(String)
+                : [
+                    match.awayTeam?.player1?.id,
+                    match.awayTeam?.player2?.id
+                ].filter(Boolean).map(String);
+
+            const submittedByHome = homePlayerIds.includes(submittedBy);
+            const submittedByAway = awayPlayerIds.includes(submittedBy);
+
+            if (submittedByHome === submittedByAway) {
+                return false;
+            }
+
+            // Schvaľovať môže iba súperov tím
+            const opponents = submittedByHome ? awayPlayerIds : homePlayerIds;
+
+            return opponents.includes(playerId);
+        },
     },
     computed: {
-        isAdmin() {
-            return this.userStore.isAdmin;
-        },
         confirmTitle() {
             return this.selectedMatchAction === 'approve'
                 ? 'Schválenie výsledku'
@@ -483,7 +574,7 @@ export default {
         confirmMessage() {
             return this.selectedMatchAction === 'approve'
                 ? 'Naozaj chceš schváliť výsledok tohto zápasu?'
-                : 'Naozaj chceš zamietnuť výsledok a vymazať celý zápas?';
+                : 'Naozaj chceš odmietnuť výsledok? Zápas zostane zachovaný a výsledok bude potrebné zadať znova.';
         },
     }
 };
