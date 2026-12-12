@@ -439,6 +439,7 @@ export default {
 }
 
 .ticker-container {
+  max-height: 50px;
   background: linear-gradient(to right,
       rgba(0, 0, 0, 1),
       /* viac čierna zhora */
