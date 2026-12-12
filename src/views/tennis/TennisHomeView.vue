@@ -470,8 +470,10 @@ export default {
 }
 
 .ticker-item {
+  display: inline-block;
   margin-left: 25px;
   color: #ffffff;
+  font-size: 15px;
 }
 
 .ticker-item::first-letter {
