@@ -49,7 +49,7 @@
         <!-- COMPETITIONS -->
         <div class="nav-dropdown" v-if="sportPrefix">
           <button class="nav-link dropdown-trigger" @click="toggleDropdown('competitions')">
-            Súťaže
+            Hráčska sekcia
             <span class="arrow">⌄</span>
           </button>
 
@@ -70,6 +70,10 @@
 
               <RouterLink v-if="isLoggedIn" to="/tennis/new-match" @click="closeAll">
                 + Nový zápas
+              </RouterLink>
+
+              <RouterLink to="/tennis/availability" @click="closeAll">
+                Voľné termíny
               </RouterLink>
 
               <RouterLink :to="`${sportPrefix}/seasons/archive`" @click="closeAll">

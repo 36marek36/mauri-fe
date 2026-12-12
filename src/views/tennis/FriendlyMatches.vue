@@ -743,6 +743,9 @@ export default {
     gap: 12px;
     margin-top: 15px;
 }
+.waiting-approval{
+    text-align: center;
+}
 
 /* STRÁNKOVANIE */
 

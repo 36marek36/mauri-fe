@@ -177,6 +177,15 @@ const router = createRouter({
       }
     },
     {
+      path: '/tennis/availability',
+      name: 'availability',
+      component: () => import('../views/tennis/AvailabilityView.vue'),
+      meta: {
+        // hideHeader: true,
+        background: 'tennis'
+      }
+    },
+    {
       path: '/volleyball',
       name: 'VolleyballHome',
       component: () => import('../views/volley/VolleyHomeView.vue'),
